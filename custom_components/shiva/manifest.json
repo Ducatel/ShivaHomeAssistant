@@ -1,0 +1,13 @@
+{
+  "domain": "shiva",
+  "name": "Shiva Menage",
+  "documentation": "https://github.com/Ducatel/ShivaHomeAssistant",
+  "issue_tracker": "https://github.com/Ducatel/ShivaHomeAssistant/issues",
+  "dependencies": [],
+  "codeowners": ["@Ducatel"],
+  "requirements": [],
+  "iot_class": "cloud_polling",
+  "version": "0.1.0",
+  "config_flow": true,
+  "oauth": true
+}

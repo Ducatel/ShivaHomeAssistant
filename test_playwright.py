@@ -93,7 +93,7 @@ async def test_with_playwright():
             
             # Step 3: Check captured data
             if api_response_data:
-                print("\n[4/4] Success! API data captured.")
+                print(f"\n[4/4] Success! API data captured.\n{api_response_data}")
                 activite_infos = api_response_data.get("activiteInfos", {})
                 balance = activite_infos.get("soldeClient")
                 hours = activite_infos.get("cumulHeuresFacture")

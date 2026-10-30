@@ -42,7 +42,7 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_update: datetime | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch latest data from Shiva API.
+        """Fetch latest data from Shiva API with retry logic.
         
         Returns:
             Dictionary containing the latest Shiva data
@@ -51,12 +51,12 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_update = datetime.now()
 
         try:
-            # Get all data
-            data = await self._client.async_get_data()
+            # Get all data with retry logic
+            data = await self._async_fetch_data_with_retry()
             data["last_update"] = self._last_update.isoformat()
             
             _LOGGER.debug("Shiva data updated: balance=%s, hours=%s", 
-                         data.get("balance"), data.get("hours_current_month"))
+                         data.get("balance", "N/A"), data.get("hours_current_month", "N/A"))
             return data
 
         except ShivaApiError as e:
@@ -65,3 +65,38 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as e:
             _LOGGER.error("Unexpected error updating Shiva data: %s", e)
             raise UpdateFailed(f"Unexpected error: {e}") from e
+    
+    async def _async_fetch_data_with_retry(self, max_retries: int = 3) -> dict[str, Any]:
+        """Fetch data with exponential backoff retry logic.
+        
+        Args:
+            max_retries: Maximum number of retry attempts
+            
+        Returns:
+            Dictionary containing Shiva data
+            
+        Raises:
+            ShivaApiError: If all retries fail
+        """
+        last_exception = None
+        
+        for attempt in range(max_retries):
+            try:
+                return await self._client.async_get_data()
+            except ShivaApiError as e:
+                last_exception = e
+                if attempt < max_retries - 1:
+                    # Exponential backoff: 2^attempt seconds (1s, 2s, 4s, ...)
+                    delay = 2 ** attempt
+                    _LOGGER.warning(
+                        "Attempt %s/%s failed, retrying in %s seconds: %s",
+                        attempt + 1, max_retries, delay, e
+                    )
+                    await asyncio.sleep(delay)
+                else:
+                    _LOGGER.error("All %s attempts failed", max_retries)
+        
+        if last_exception:
+            raise last_exception
+        
+        raise ShivaApiError("Failed to fetch data after retries")

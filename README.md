@@ -8,8 +8,6 @@ This integration allows you to track:
 - Your Shiva account balance (solde du compte)
 - Current month's hours (heures du mois courant)
 - Fiscal year information (année fiscale)
-- Information about your agencies (agences)
-- Information about your intervenants (intervenants)
 
 ## Installation
 
@@ -54,9 +52,9 @@ The integration creates the following sensors:
 
 ## Data Update
 
-- By default, the integration updates data every **1 hour (3600 seconds)**
+- By default, the integration updates data every **1 hour (3600 seconds)**. This can be configured in the integration options.
 - The data is fetched from the Shiva API: `https://staext-api.domiagroup.io/`
-- Authentication is handled via session cookies after form-based login
+- Authentication is handled via session cookies after form-based login with CSRF token support
 
 ## API Information
 
@@ -147,22 +145,49 @@ uv pip install aiohttp python-dotenv
 A test script is provided in `test_api.py`. To use it:
 
 1. Create a `.env` file with your credentials (copy from `.env.example`):
-   ```
-   LOGIN=your_email@domain.com
-   PASSWORD=your_password
-   ```
+    ```
+    LOGIN=your_email@domain.com
+    PASSWORD=your_password
+    ```
 2. Run the test:
-   ```bash
-   bash scripts/test.sh
-   # or
-   source .venv/bin/activate
-   python test_api.py
-   ```
+    ```bash
+    bash scripts/test.sh
+    # or
+    source .venv/bin/activate
+    python test_api.py
+    ```
 
 This script will:
 1. Attempt to authenticate using your credentials
 2. Fetch data from the Shiva API
 3. Display the balance, hours, and fiscal year information
+
+### Running Unit Tests
+
+Unit tests are provided in the `tests/` directory. To run them:
+
+1. Install test dependencies:
+    ```bash
+    pip install -r tests/requirements.txt
+    ```
+2. Run all tests:
+    ```bash
+    pytest tests/ -v
+    ```
+3. Or use the provided script:
+    ```bash
+    # On Windows (PowerShell)
+    .\scripts\run_tests.ps1
+    
+    # On Linux/macOS
+    bash scripts/run_tests.sh
+    ```
+
+The tests cover:
+- API client authentication and data retrieval
+- Coordinator retry logic with exponential backoff
+- Sensor value extraction and availability
+- Sensitive data filtering in state attributes
 
 ### Project Structure
 

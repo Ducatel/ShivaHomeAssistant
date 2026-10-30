@@ -1,5 +1,6 @@
 # Development dependencies for Shiva Home Assistant integration
 # Install with: pip install -r dev-requirements.txt  OR  uv pip install -r dev-requirements.txt
 
-aiohttp>=3.8.0
-python-dotenv>=0.21.0
+aiohttp
+python-dotenv
+playwright

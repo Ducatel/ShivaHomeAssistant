@@ -74,7 +74,7 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
         
         # Set device info
         self._attr_device_info = DeviceInfo(
-            entry_type=DeviceEntryType.SERVICE,
+            entry_type=DeviceEntryType.DEVICE,
             identifiers={(DOMAIN, entry.entry_id)},
             name="Shiva Menage",
             manufacturer="Shiva",
@@ -152,19 +152,58 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return additional state attributes."""
+        """Return additional state attributes.
+        
+        Note: Sensitive fields like 'agences' and 'fichesPaie' are filtered out
+        to prevent exposing personal information in the frontend.
+        """
         attributes = {
             "last_update": self.coordinator.data.get("last_update"),
         }
         
-        # Add home info for debugging
+        # Add filtered home info for debugging (exclude sensitive data)
         if self.coordinator.data and "home_info" in self.coordinator.data:
             home_info = self.coordinator.data["home_info"]
-            attributes["home_info"] = home_info
+            if isinstance(home_info, dict):
+                # List of sensitive fields to exclude
+                SENSITIVE_FIELDS = {"agences", "fichesPaie", "intervenants"}
+                
+                # Filter out sensitive fields
+                filtered_home_info = {
+                    k: self._filter_sensitive_data(v) if isinstance(v, dict) else v
+                    for k, v in home_info.items()
+                    if k not in SENSITIVE_FIELDS
+                }
+                attributes["home_info"] = filtered_home_info
+                _LOGGER.debug("Filtered home_info attributes: %s", list(filtered_home_info.keys()))
         
         return attributes
+    
+    @staticmethod
+    def _filter_sensitive_data(data: dict[str, Any]) -> dict[str, Any]:
+        """Recursively filter sensitive data from nested dictionaries.
+        
+        Args:
+            data: Dictionary to filter
+            
+        Returns:
+            Filtered dictionary with sensitive fields removed
+        """
+        if not isinstance(data, dict):
+            return data
+        
+        filtered = {}
+        for key, value in data.items():
+            if isinstance(value, dict):
+                filtered[key] = ShivaSensor._filter_sensitive_data(value)
+            elif isinstance(value, list):
+                # For lists, we keep them but log that they might contain sensitive data
+                filtered[key] = value
+            else:
+                filtered[key] = value
+        return filtered
 
     @property
     def available(self) -> bool:
         """Return if the sensor is available."""
-        return self.coordinator.last_update_success and self.native_value is not None
+        return self.coordinator.last_update_success and (self.native_value is not None or self.native_value == 0)

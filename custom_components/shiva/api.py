@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
-import aiohttp
-from aiohttp import ClientSession
+from aiohttp import ClientResponse, ClientSession, ClientError
 
-from .const import SHIVA_API_BASE, SHIVA_PORTAL_BASE
+from .const import (
+    SHIVA_API_BASE,
+    SHIVA_PORTAL_BASE,
+    LOGIN_URL,
+    COOKIE_CONSENT_URL,
+    CLIENTS_URL,
+    OAUTH_RETURN_URL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,56 +48,101 @@ class ShivaClient:
 
     async def async_login(self) -> None:
         """Authenticate with Shiva by simulating the web login flow."""
-        _LOGGER.debug("Attempting to login to Shiva portal")
+        _LOGGER.debug("Starting Shiva authentication process for email: %s", self._email)
         
         try:
-            # Step 1: Get the login page to obtain CSRF tokens if needed
-            # The login is at connect.shiva.fr
-            login_url = "https://connect.shiva.fr/Account/Login"
+            # Step 1: Navigate to the main portal to trigger cookie consent
+            _LOGGER.debug("Handling cookie consent")
+            await self._async_handle_cookie_consent()
             
-            # First, navigate to the main portal to accept cookies
-            await self._session.get("https://portail.shiva.fr/auth")
-            
-            # Accept cookies (simulate clicking the accept button)
-            # This is simplified - in reality we need to handle the cookie consent
-            
-            # Now navigate to the login page
-            async with self._session.get(login_url) as response:
+            # Step 2: Get the login page to obtain CSRF tokens
+            _LOGGER.debug("Fetching login page to extract CSRF token")
+            async with self._session.get(LOGIN_URL) as response:
                 if response.status != 200:
-                    raise ShivaApiError(f"Failed to load login page: {response.status}")
+                    _LOGGER.error("Failed to load login page, status: %s", response.status)
+                    raise ShivaApiError(f"Failed to load login page: HTTP {response.status}")
+                
+                # Parse CSRF token from login page (if present)
+                csrf_token = await self._async_extract_csrf_token(response)
+                if csrf_token:
+                    _LOGGER.debug("CSRF token extracted successfully")
+                else:
+                    _LOGGER.debug("No CSRF token found in login page")
             
-            # Step 2: Submit the login form
-            # The form posts to /Account/Login with ReturnUrl parameter
+            # Step 3: Submit the login form
             login_data = {
                 "Email": self._email,
-                "Password": self._password,
+                "Password": "[REDACTED]",  # Never log the actual password
                 "RememberMe": "false",
             }
             
-            # The ReturnUrl from the snapshot we saw earlier
-            return_url = "/connect/authorize/callback?client_id=portailShiva&redirect_uri=https%3A%2F%2Fportail.shiva.fr&response_type=code&scope=openid%20profile%20offline_access&state=test_state&code_challenge=test_challenge&code_challenge_method=S256"
+            # Add CSRF token if found
+            if csrf_token:
+                login_data["__RequestVerificationToken"] = csrf_token
             
+            _LOGGER.debug("Submitting login form to %s", LOGIN_URL)
             async with self._session.post(
-                f"{login_url}?ReturnUrl={return_url}",
+                f"{LOGIN_URL}?ReturnUrl={OAUTH_RETURN_URL}",
                 data=login_data,
                 allow_redirects=True,
             ) as response:
+                _LOGGER.debug("Login form submitted, response status: %s, URL: %s", response.status, response.url)
+                
                 if response.status != 200:
-                    _LOGGER.error("Login failed with status %s", response.status)
+                    _LOGGER.error("Login failed with HTTP status %s", response.status)
                     raise ShivaAuthenticationError("Invalid credentials or login failed")
                 
-                # Check if we're logged in by looking at the URL or response
-                if "clients" in response.url.path:
-                    _LOGGER.debug("Successfully authenticated, redirected to clients page")
+                # Check if we're logged in by verifying we can access the clients page
+                if CLIENTS_URL in str(response.url):
+                    _LOGGER.info("Successfully authenticated with Shiva")
                     self._is_authenticated = True
                     return
                 else:
-                    _LOGGER.error("Login redirect did not go to clients page, URL: %s", response.url)
+                    _LOGGER.error("Login failed: unexpected redirect URL: %s", response.url)
                     raise ShivaAuthenticationError("Login failed - unexpected redirect")
-                    
-        except aiohttp.ClientError as e:
-            _LOGGER.error("Error during login: %s", e)
-            raise ShivaAuthenticationError(f"Failed to authenticate: {e}") from e
+                
+        except ClientError as e:
+            _LOGGER.error("Network error during login: %s", str(e))
+            raise ShivaAuthenticationError(f"Failed to authenticate due to network error: {e}") from e
+    
+    async def _async_handle_cookie_consent(self) -> None:
+        """Handle cookie consent by navigating to portal and accepting cookies."""
+        try:
+            _LOGGER.debug("Navigating to portal auth for cookie consent")
+            # Navigate to portal auth to trigger cookie consent
+            async with self._session.get(f"{SHIVA_PORTAL_BASE}/auth") as response:
+                if response.status != 200:
+                    _LOGGER.warning("Failed to load portal auth page for cookie consent, status: %s", response.status)
+                    return
+                _LOGGER.debug("Portal auth page loaded successfully")
+                
+            # Try to post cookie consent (common pattern in French sites)
+            _LOGGER.debug("Submitting cookie consent")
+            consent_data = {"accept": "true"}
+            async with self._session.post(COOKIE_CONSENT_URL, data=consent_data) as response:
+                if response.status in (200, 204):
+                    _LOGGER.debug("Cookie consent submitted successfully")
+                else:
+                    _LOGGER.debug("Cookie consent submission returned status %s", response.status)
+        except ClientError as e:
+            _LOGGER.warning("Network error during cookie consent: %s", str(e))
+    
+    async def _async_extract_csrf_token(self, response: ClientResponse) -> str | None:
+        """Extract CSRF token from the login page HTML."""
+        try:
+            html = await response.text()
+            # Look for __RequestVerificationToken in input fields
+            # Common patterns: <input name="__RequestVerificationToken" type="hidden" value="..." />
+            match = re.search(r'<input[^>]*name="__RequestVerificationToken"[^>]*value="([^"]*)"', html)
+            if match:
+                token = match.group(1)
+                _LOGGER.debug("CSRF token found in login page")
+                return token
+            _LOGGER.debug("No CSRF token found in login page HTML")
+            return None
+        except Exception as e:
+            _LOGGER.warning("Error extracting CSRF token: %s", str(e))
+            return None
 
     async def async_get_home_info(self) -> dict[str, Any]:
         """Get home page information including balance and hours.
@@ -101,36 +153,29 @@ class ShivaClient:
         if not self._is_authenticated:
             await self.async_login()
         
-        try:
-            url = "https://portail.shiva.fr/clients"
-            async with self._session.get(url) as response:
-                if response.status == 200:
-                    # The page returns HTML, we need to parse it or use the API directly
-                    # But we saw that the frontend makes API calls to staext-api.domiagroup.io
-                    # Let's try to call the API directly
-                    return await self._async_get_home_info_api()
-                else:
-                    _LOGGER.error("Failed to get clients page: status %s", response.status)
-                    raise ShivaApiError(f"Failed to get clients page: HTTP {response.status}")
-        except aiohttp.ClientError as e:
-            _LOGGER.error("Error getting clients page: %s", e)
-            raise ShivaApiError(f"Failed to get clients page: {e}") from e
+        # Directly call the API endpoint instead of scraping the HTML page
+        return await self._async_get_home_info_api()
 
     async def _async_get_home_info_api(self) -> dict[str, Any]:
         """Get home info from the direct API endpoint."""
+        url = f"{SHIVA_API_BASE}/clients/accueil/recuperer-infos"
+        _LOGGER.debug("Calling Shiva API endpoint: %s", url)
+        
         try:
-            url = f"{SHIVA_API_BASE}/clients/accueil/recuperer-infos"
             async with self._session.get(url) as response:
                 if response.status == 200:
+                    _LOGGER.debug("API call successful")
                     return await response.json()
                 else:
-                    _LOGGER.error("API call failed with status %s", response.status)
+                    _LOGGER.error("API call failed with HTTP status %s", response.status)
                     text = await response.text()
-                    _LOGGER.error("API response: %s", text)
+                    # Truncate long responses for logging
+                    truncated_text = text[:200] + "..." if len(text) > 200 else text
+                    _LOGGER.error("API response body: %s", truncated_text)
                     raise ShivaApiError(f"API call failed: HTTP {response.status}")
-        except aiohttp.ClientError as e:
-            _LOGGER.error("Error calling API: %s", e)
-            raise ShivaApiError(f"API call failed: {e}") from e
+        except ClientError as e:
+            _LOGGER.error("Network error calling Shiva API: %s", str(e))
+            raise ShivaApiError(f"API call failed due to network error: {e}") from e
 
     async def async_get_data(self) -> dict[str, Any]:
         """Get all Shiva data.

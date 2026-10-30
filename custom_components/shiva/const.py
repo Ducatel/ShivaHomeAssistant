@@ -14,6 +14,13 @@ OAUTH_AUTHORIZE_URL = f"{SHIVA_AUTH_BASE}/connect/authorize"
 OAUTH_TOKEN_URL = f"{SHIVA_AUTH_BASE}/connect/token"
 OAUTH_CLIENT_ID = "portailShiva"
 OAUTH_SCOPE = "openid profile offline_access"
+OAUTH_REDIRECT_URI = "https://portail.shiva.fr"
+OAUTH_RETURN_URL = "/connect/authorize/callback?client_id=portailShiva&redirect_uri=https%3A%2F%2Fportail.shiva.fr&response_type=code&scope=openid%20profile%20offline_access&state=shiva_state&code_challenge=shiva_challenge&code_challenge_method=S256"
+
+# Login endpoints
+LOGIN_URL = f"{SHIVA_AUTH_BASE}/Account/Login"
+COOKIE_CONSENT_URL = f"{SHIVA_PORTAL_BASE}/cookie/consent"
+CLIENTS_URL = f"{SHIVA_PORTAL_BASE}/clients"
 
 # API endpoints
 API_HOME_INFO = f"{SHIVA_API_BASE}/clients/accueil/recuperer-infos"
@@ -42,8 +49,8 @@ SENSOR_TYPES = {
     },
 }
 
-# Default scan interval (12 hours)
-DEFAULT_SCAN_INTERVAL = 43200
+# Default scan interval (1 hour)
+DEFAULT_SCAN_INTERVAL = 3600
 
 # Configuration keys
 CONF_TOKEN = "token"
@@ -51,3 +58,4 @@ CONF_TOKEN_EXPIRY = "token_expiry"
 CONF_REFRESH_TOKEN = "refresh_token"
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"
+CONF_SCAN_INTERVAL = "scan_interval"

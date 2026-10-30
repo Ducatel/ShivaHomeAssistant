@@ -5,7 +5,7 @@
   "issue_tracker": "https://github.com/Ducatel/ShivaHomeAssistant/issues",
   "dependencies": [],
   "codeowners": ["@Ducatel"],
-  "requirements": ["aiohttp>=3.8.0"],
+  "requirements": ["playwright>=1.45.0"],
   "iot_class": "cloud_polling",
   "version": "0.1.0",
   "config_flow": true

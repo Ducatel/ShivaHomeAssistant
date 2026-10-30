@@ -117,3 +117,5 @@ async def test_shiva_api_playwright():
             "attestationFiscale" in activite_infos
             and isinstance(activite_infos["attestationFiscale"], dict)
         ), "Missing or malformed 'attestationFiscale' in response"
+        logger.info(f"API response structure validated successfully (soldeClient={activite_infos.get('soldeClient')}, cumulHeuresFacture={activite_infos.get('cumulHeuresFacture')})")
+

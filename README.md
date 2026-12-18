@@ -1,5 +1,7 @@
 # Shiva Home Assistant Integration
 
+[![codecov](https://codecov.io/gh/Ducatel/ShivaHomeAssistant/graph/badge.svg?token=DHVTHWAPM1)](https://codecov.io/gh/Ducatel/ShivaHomeAssistant)
+
 A custom Home Assistant integration for monitoring your Shiva Menage account balance and hours.
 
 ## Features

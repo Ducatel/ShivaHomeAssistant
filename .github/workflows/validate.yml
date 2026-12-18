@@ -43,7 +43,14 @@ jobs:
         # Assistant credentials (.env), so only the unit tests run in CI.
         run: |
           pytest tests/ --ignore=tests/test_container_integration.py -q --tb=short \
-            --cov=custom_components/shiva --cov-report=xml --cov-report=term-missing
+            --cov=custom_components/shiva --cov-report=xml --cov-report=term-missing \
+            --junitxml=junit.xml -o junit_family=legacy
+      - name: Upload test results to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/test-results-action@v1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: junit.xml
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v6
         with:

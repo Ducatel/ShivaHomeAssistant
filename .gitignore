@@ -51,3 +51,4 @@ Thumbs.db
 # coverage
 .coverage*
 htmlcov/
+junit.xml

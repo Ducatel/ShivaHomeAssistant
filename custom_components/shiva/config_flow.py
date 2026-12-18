@@ -12,6 +12,11 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .api import ShivaApiError, ShivaAuthenticationError, ShivaClient
 from .const import (
@@ -48,7 +53,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return vol.Schema(
             {
                 vol.Required(CONF_EMAIL, default=defaults.get(CONF_EMAIL, "")): str,
-                vol.Required(CONF_PASSWORD, default=defaults.get(CONF_PASSWORD, "")): str,
+                vol.Required(CONF_PASSWORD, default=defaults.get(CONF_PASSWORD, "")): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
 

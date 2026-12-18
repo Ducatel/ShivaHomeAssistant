@@ -22,6 +22,7 @@ import html
 import logging
 import re
 import secrets
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -82,6 +83,7 @@ class ShivaClient:
         email: str,
         password: str,
         session: ClientSession | None = None,
+        on_tokens_updated: Callable[[str | None, str | None], None] | None = None,
     ) -> None:
         """Initialize the Shiva API client.
 
@@ -90,14 +92,31 @@ class ShivaClient:
                 provided, the client creates (and owns) its own session.
             email: User email address
             password: User password
+            on_tokens_updated: Optional synchronous callback invoked with
+                (access_token, refresh_token) whenever the tokens change, so
+                they can be persisted across Home Assistant restarts.
         """
         self._session = session
         self._owns_session = session is None
         self._email = email
         self._password = password
+        self._on_tokens_updated = on_tokens_updated
         self._access_token: str | None = None
         self._refresh_token: str | None = None
         self._code_verifier: str | None = None
+
+    def restore_tokens(self, access_token: str | None, refresh_token: str | None) -> None:
+        """Restore tokens previously persisted via ``on_tokens_updated``."""
+        self._access_token = access_token
+        self._refresh_token = refresh_token
+
+    def _set_tokens(self, access_token: str | None, refresh_token: str | None) -> None:
+        """Store tokens and notify the persistence callback, if any."""
+        self._access_token = access_token
+        if refresh_token:
+            self._refresh_token = refresh_token
+        if self._on_tokens_updated is not None:
+            self._on_tokens_updated(self._access_token, self._refresh_token)
 
     async def async_close(self) -> None:
         """Close the owned session, if any."""
@@ -172,7 +191,14 @@ class ShivaClient:
             # Step 3: the redirect chain must land on the portal callback
             # with the authorization code in the query string.
             if final_url.host != "portail.shiva.fr" or "code" not in final_url.query:
-                _LOGGER.debug("Unexpected final redirect URL: %s", final_url)
+                # Log without the query string: it carries the one-time
+                # authorization code, which must not end up in the logs.
+                _LOGGER.debug(
+                    "Unexpected final redirect URL: %s://%s%s",
+                    final_url.scheme,
+                    final_url.host,
+                    final_url.path,
+                )
                 raise ShivaAuthenticationError("Login failed - unexpected redirect")
             if final_url.query.get("state") != state:
                 raise ShivaAuthenticationError("Login failed - state mismatch")
@@ -213,6 +239,7 @@ class ShivaClient:
 
         self._access_token = access_token
         self._refresh_token = tokens.get("refresh_token")
+        self._set_tokens(access_token, self._refresh_token)
         _LOGGER.info("Successfully authenticated with Shiva")
 
     async def _async_refresh_tokens(self) -> bool:
@@ -248,6 +275,7 @@ class ShivaClient:
         self._access_token = access_token
         if tokens.get("refresh_token"):
             self._refresh_token = tokens["refresh_token"]
+        self._set_tokens(access_token, self._refresh_token)
         _LOGGER.debug("Shiva access token refreshed")
         return True
 
@@ -281,10 +309,7 @@ class ShivaClient:
                     _LOGGER.debug("API call successful")
                     return await response.json()
 
-                text = await response.text()
-                truncated_text = text[:200] + "..." if len(text) > 200 else text
-                _LOGGER.debug("API response body: %s", truncated_text)
-
+                # Do not log the response body: it may contain personal data.
                 if response.status == 401:
                     raise ShivaAuthenticationError("API rejected the access token")
                 raise ShivaApiError(f"API call failed: HTTP {response.status}")

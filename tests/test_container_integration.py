@@ -1,3 +1,15 @@
+"""Container integration test.
+
+Spins up Home Assistant via docker-compose, logs in through the documented
+auth API (login flow, then token exchange) and verifies that the Shiva
+sensors appear.
+
+Requires a ``.env`` file at the repository root with HA credentials:
+
+    LOGIN=<Home Assistant username>
+    PASSWORD=<Home Assistant password>
+"""
+
 import os
 import time
 
@@ -5,19 +17,61 @@ import pytest
 import requests
 from dotenv import load_dotenv
 
-def _get_long_lived_token(base_url: str, email: str, password: str) -> str:
-    """Create a Home Assistant long‑lived token via the /auth/token endpoint."""
-    payload = {
 
-        "grant_type": "password",
-        "username": email,
-        "password": password,
-    }
-    r = requests.post(f"{base_url}/auth/token", json=payload, timeout=10)
-    r.raise_for_status()
-    return r.json()["access_token"]
+def _get_long_lived_token(base_url: str, username: str, password: str) -> str:
+    """Authenticate against Home Assistant and return an access token.
 
-@pytest.mark.asyncio
+    Uses the documented auth API:
+    1. POST /auth/login_flow to start a login flow for the "homeassistant"
+       (local) auth provider.
+    2. POST /auth/login_flow/<flow_id> with the credentials; a successful
+       login returns a ``create_entry`` whose ``result`` is an auth code.
+    3. POST /auth/token with ``grant_type=authorization_code`` exchanges the
+       code for an access token.
+
+    Note: ``/auth/token`` only accepts form-encoded bodies, and the
+    ``client_id`` must be identical in steps 1 and 3.
+    """
+    client_id = f"{base_url}/"
+
+    flow = requests.post(
+        f"{base_url}/auth/login_flow",
+        json={
+            "client_id": client_id,
+            "handler": ["homeassistant", None],
+            "redirect_uri": client_id,
+        },
+        timeout=10,
+    )
+    flow.raise_for_status()
+    flow_id = flow.json()["flow_id"]
+
+    login = requests.post(
+        f"{base_url}/auth/login_flow/{flow_id}",
+        json={"username": username, "password": password, "client_id": client_id},
+        timeout=10,
+    )
+    login.raise_for_status()
+    login_result = login.json()
+    if login_result.get("type") != "create_entry":
+        raise RuntimeError(
+            f"Home Assistant login failed: {login_result.get('errors', login_result)}"
+        )
+    code = login_result["result"]
+
+    token = requests.post(
+        f"{base_url}/auth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": client_id,
+        },
+        timeout=10,
+    )
+    token.raise_for_status()
+    return token.json()["access_token"]
+
+
 def test_shiva_integration_exposes_sensors(ha_container):
     """Spin up Home Assistant, log in, and verify that the Shiva sensors appear.
 
@@ -30,11 +84,11 @@ def test_shiva_integration_exposes_sensors(ha_container):
     assert email, "LOGIN must be set in .env"
     assert password, "PASSWORD must be set in .env"
 
-    # Obtain a long‑lived token for API calls
+    # Obtain an access token for API calls
     token = _get_long_lived_token(ha_container, email, password)
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
-    # Poll the states endpoint until the Shiva sensors are present (max 2 min)
+    # Poll the states endpoint until the Shiva sensors are present (max 2 min)
     deadline = time.time() + 120
     shiva_entities = []
     while time.time() < deadline:

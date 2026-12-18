@@ -54,13 +54,13 @@ The integration creates the following sensors:
 
 - By default, the integration updates data every **1 hour (3600 seconds)**. This can be configured in the integration options.
 - The data is fetched from the Shiva API: `https://staext-api.domiagroup.io/`
-- Authentication is handled via session cookies after form-based login with CSRF token support
+- Authentication uses OAuth2 with PKCE against `https://login.shiva.fr`: the client performs the same authorization-code flow as the web portal, then calls the API with a Bearer access token. A refresh token is obtained and persisted, so the full login only happens when needed
 
 ## API Information
 
 ### API Endpoints
 
-- **Authentication**: `https://connect.shiva.fr/Account/Login` - Form-based login
+- **Authentication (OIDC)**: `https://login.shiva.fr/authorize` + `https://login.shiva.fr/token` - OAuth2 authorization code with PKCE; the login form (`https://login.shiva.fr/login`, `LoginMode=Password`) is filled with the CSRF token extracted from the page
 - **Home Info API**: `https://staext-api.domiagroup.io/clients/accueil/recuperer-infos` - Retrieves balance and hours
 - **Personal Info API**: `https://staext-api.domiagroup.io/clients/informations-personnelles/recuperer-informations`
 - **Intervenants API**: `https://staext-api.domiagroup.io/clients/intervenants/recuperer-intervenants`
@@ -130,9 +130,6 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 # Clone the repository
 git clone https://github.com/Ducatel/ShivaHomeAssistant.git
 cd ShivaHomeAssistant
-
-# Setup development environment with uv
-bash scripts/setup_dev_env.sh
 
 # Or manually:
 uv venv .venv

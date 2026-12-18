@@ -110,14 +110,15 @@ uv run pytest tests/test_api.py::test_async_login_success -v
 
 ### `custom_components/shiva/api.py`
 - **ShivaClient**: Main API client class
-  - Handles authentication via form-based login with CSRF tokens
-  - Manages cookie consent
-  - Fetches data from Shiva API endpoints
+  - Authenticates via OAuth2 authorization-code flow with PKCE against `login.shiva.fr`
+  - Fills the ASP.NET login form (CSRF token + credentials) to obtain the authorization code
+  - Exchanges the code for access/refresh tokens and refreshes them when the API returns 401
 - **Authentication Flow**:
-  1. Navigate to portal to trigger cookie consent
-  2. Get login page and extract CSRF token
-  3. Submit login form with credentials and CSRF token
-  4. Verify successful authentication via redirect URL
+  1. Start an OAuth2 authorize request (PKCE S256) against `https://login.shiva.fr/authorize`
+  2. Get the login page (`LoginMode=Password`) and extract the CSRF token and ReturnUrl
+  3. Submit the login form with credentials and CSRF token; the redirect chain must land on `portail.shiva.fr` with `code` and `state`
+  4. Exchange the code for tokens at `https://login.shiva.fr/token` (PKCE verifier); `offline_access` provides a refresh token
+  5. Call the Shiva API with `Authorization: Bearer <access_token>`; on 401, refresh the token once, then fall back to a full login
 - **Key Methods**:
   - `async_login()`: Authenticate with Shiva
   - `async_get_home_info()`: Get home page info
@@ -127,6 +128,7 @@ uv run pytest tests/test_api.py::test_async_login_success -v
 - **ShivaCoordinator**: Manages data updates with retry logic
 - Inherits from Home Assistant's `DataUpdateCoordinator`
 - **Retry Logic**: Exponential backoff (1s, 2s, 4s) with max 3 retries
+- **Important**: Authentication errors (`ShivaAuthenticationError`) are NOT retried, to avoid hammering the login endpoint and risking an account lockout
 - **Key Methods**:
   - `_async_update_data()`: Fetch and update data
   - `_async_fetch_data_with_retry()`: Fetch with retry logic
@@ -193,18 +195,13 @@ SENSOR_TYPES = {
 
 ### Test Coverage
 - **API Tests** (`test_api.py`): 8 tests
-  - Authentication (success, failure, CSRF handling)
-  - Data fetching
-  - Error handling
-- **Coordinator Tests** (`test_coordinator.py`): 6 tests
-  - Data updates
-  - Retry logic with exponential backoff
-  - Error handling
-- **Sensor Tests** (`test_sensor.py`): 20+ tests
-  - Sensor properties (name, unit, icon, etc.)
-  - Value extraction
-  - Availability logic
-  - **Sensitive data filtering** (agences, fichesPaie, intervenants)
+  - OIDC login flow (PKCE, CSRF token, ReturnUrl, state validation)
+  - Token exchange and refresh, fallback to full login
+  - Data fetching and error handling
+- **Container integration test** (`test_container_integration.py`): 1 test
+  - Requires Docker and a `.env` with `LOGIN`/`PASSWORD` (Home Assistant credentials)
+  - Starts Home Assistant via docker-compose, logs in through the HA auth API and checks that the Shiva sensors appear
+- **Sensor/Coordinator unit tests**: none yet
 
 ### Running Tests in CI
 ```yaml
@@ -238,8 +235,8 @@ jobs:
 ### Common Issues
 
 #### Authentication Failures
-- **Cause**: Invalid credentials, CSRF token not found, cookie consent not handled
-- **Debug**: Check logs for "CSRF token", "cookie consent", "Login failed"
+- **Cause**: Invalid credentials, CSRF token or ReturnUrl not found, unexpected redirect, state mismatch
+- **Debug**: Check logs for "CSRF token", "Login failed", "state mismatch"
 - **Solution**: Verify credentials, check if Shiva changed their login flow
 
 #### API Call Failures
@@ -260,10 +257,11 @@ jobs:
 ## 📚 API Information
 
 ### Authentication
-- **Method**: Form-based login with CSRF token
-- **Login URL**: `https://connect.shiva.fr/Account/Login`
-- **Portal URL**: `https://portail.shiva.fr`
-- **Cookie Consent URL**: `https://portail.shiva.fr/cookie/consent`
+- **Method**: OAuth2 authorization code with PKCE against `https://login.shiva.fr`
+  - Authorize: `https://login.shiva.fr/authorize`
+  - Token: `https://login.shiva.fr/token`
+  - Login form: `https://login.shiva.fr/login` (`LoginMode=Password`)
+- **Portal URL**: `https://portail.shiva.fr` (OAuth redirect target)
 
 ### API Endpoints
 - **Base URL**: `https://staext-api.domiagroup.io`
@@ -296,8 +294,9 @@ jobs:
 - **Masked in logs**: Passwords are logged as `[REDACTED]`
 
 ### Credentials Storage
-- Stored in Home Assistant's config entries (encrypted at rest in HA)
-- Not logged or exposed in frontend
+- Stored in Home Assistant's config entries (`core.config_entries` in `.storage/`) — **plaintext at rest**, like any HA integration; file-system access to the HA config directory means access to the credentials
+- OAuth access/refresh tokens are also persisted in the config entry (via `on_tokens_updated`) so a full login is not needed after every restart
+- Not logged or exposed in the frontend
 
 ## 📝 Release Process
 

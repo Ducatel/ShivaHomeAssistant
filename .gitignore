@@ -39,6 +39,9 @@ ha-config/
 .DS_Store
 Thumbs.db
 
+# pytest
+.pytest_cache/
+
 # Environment variables
 .env
 .env.local

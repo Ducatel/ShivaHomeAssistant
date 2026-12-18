@@ -9,8 +9,9 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .api import ShivaApiError, ShivaClient
+from .api import ShivaApiError, ShivaAuthenticationError, ShivaClient
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             Dictionary containing the latest Shiva data
         """
         _LOGGER.debug("Updating Shiva data")
-        self._last_update = datetime.now()
+        self._last_update = dt_util.now()
 
         try:
             # Get all data with retry logic
@@ -78,11 +79,17 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Raises:
             ShivaApiError: If all retries fail
         """
-        last_exception = None
-        
+        last_exception: ShivaApiError | None = None
+
         for attempt in range(max_retries):
             try:
                 return await self._client.async_get_data()
+            except ShivaAuthenticationError:
+                # Invalid credentials or a revoked session will not fix
+                # themselves: retrying would only hammer the login endpoint
+                # and risk locking the account out.
+                _LOGGER.error("Authentication failed, not retrying")
+                raise
             except ShivaApiError as e:
                 last_exception = e
                 if attempt < max_retries - 1:

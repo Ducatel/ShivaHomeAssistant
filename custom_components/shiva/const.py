@@ -52,6 +52,12 @@ SENSOR_TYPES = {
 
 # Default scan interval (1 hour)
 DEFAULT_SCAN_INTERVAL = 3600
+# Minimum scan interval accepted in the options flow (5 minutes)
+MIN_SCAN_INTERVAL = 300
+
+# Top-level keys of the home_info API payload that are safe to expose in the
+# sensors' state attributes. Everything else may contain personal data.
+SAFE_HOME_INFO_KEYS = ("activiteInfos",)
 
 # Configuration keys
 CONF_TOKEN = "token"

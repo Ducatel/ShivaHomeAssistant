@@ -1,7 +1,7 @@
 """The Shiva Menage integration.
 
-All HTTP handling has been replaced by a Playwright based client. The
-integration now creates a :class:`ShivaClient` without an aiohttp session.
+The integration creates a :class:`ShivaClient` backed by the shared Home
+Assistant aiohttp session (pure HTTP, no external browser needed).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from datetime import timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ShivaClient
 from .const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
@@ -35,8 +36,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.error("Missing email or password in configuration")
         return False
 
-    # Initialise the Playwright based client (no aiohttp session needed)
-    client = ShivaClient(email=email, password=password)
+    # Initialise the HTTP based client with the shared HA aiohttp session
+    client = ShivaClient(
+        email=email,
+        password=password,
+        session=async_get_clientsession(hass),
+    )
 
     coordinator = ShivaCoordinator(
         hass=hass,

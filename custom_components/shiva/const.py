@@ -6,21 +6,22 @@ DOMAIN = "shiva"
 
 # Base URLs
 SHIVA_API_BASE = "https://staext-api.domiagroup.io"
-SHIVA_AUTH_BASE = "https://connect.shiva.fr"
+# OIDC authority of the current Shiva portal (the API only accepts tokens
+# issued by login.shiva.fr; connect.shiva.fr is the legacy portal server)
+SHIVA_AUTH_BASE = "https://login.shiva.fr"
 SHIVA_PORTAL_BASE = "https://portail.shiva.fr"
 
-# OAuth2 configuration
-OAUTH_AUTHORIZE_URL = f"{SHIVA_AUTH_BASE}/connect/authorize"
-OAUTH_TOKEN_URL = f"{SHIVA_AUTH_BASE}/connect/token"
+# OAuth2 configuration (per https://login.shiva.fr/.well-known/openid-configuration)
+OAUTH_AUTHORIZE_URL = f"{SHIVA_AUTH_BASE}/authorize"
+OAUTH_TOKEN_URL = f"{SHIVA_AUTH_BASE}/token"
 OAUTH_CLIENT_ID = "portailShiva"
 OAUTH_SCOPE = "openid profile offline_access"
 OAUTH_REDIRECT_URI = "https://portail.shiva.fr"
-OAUTH_RETURN_URL = "/connect/authorize/callback?client_id=portailShiva&redirect_uri=https%3A%2F%2Fportail.shiva.fr&response_type=code&scope=openid%20profile%20offline_access&state=shiva_state&code_challenge=shiva_challenge&code_challenge_method=S256"
 
-# Login endpoints
-LOGIN_URL = f"{SHIVA_AUTH_BASE}/Account/Login"
-COOKIE_CONSENT_URL = f"{SHIVA_PORTAL_BASE}/cookie/consent"
-CLIENTS_URL = f"{SHIVA_PORTAL_BASE}/clients"
+# Login page: the portal defaults to an email OTP flow, but a classic
+# password login exists and is selected with LoginMode=Password
+LOGIN_URL = f"{SHIVA_AUTH_BASE}/login"
+LOGIN_MODE_PASSWORD = "Password"
 
 # API endpoints
 API_HOME_INFO = f"{SHIVA_API_BASE}/clients/accueil/recuperer-infos"

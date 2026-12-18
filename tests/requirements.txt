@@ -3,4 +3,3 @@ pytest-asyncio
 python-dotenv
 pytest-cov
 homeassistant
-playwright

@@ -9,7 +9,7 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -74,7 +74,6 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
         
         # Set device info
         self._attr_device_info = DeviceInfo(
-            entry_type=DeviceEntryType.DEVICE,
             identifiers={(DOMAIN, entry.entry_id)},
             name="Shiva Menage",
             manufacturer="Shiva",

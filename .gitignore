@@ -27,7 +27,7 @@ uv.lock
 # Home Assistant
 home-assistant.log
 home-assistant.log.*
-
+ha-config/
 # IDE
 .idea/
 .vscode/

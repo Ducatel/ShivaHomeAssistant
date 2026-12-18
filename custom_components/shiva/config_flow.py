@@ -1,6 +1,6 @@
 """Configuration flow for Shiva integration.
 
-The flow validates credentials using the Playwright based ``ShivaClient``.
+The flow validates credentials using the pure HTTP ``ShivaClient``.
 """
 
 from __future__ import annotations
@@ -19,11 +19,10 @@ from .const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL, DEFAULT_SCAN_I
 _LOGGER = logging.getLogger(__name__)
 
 
-class ConfigFlow(config_entries.ConfigFlow):
+class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Configuration flow handler for Shiva integration."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
 
     def __init__(self) -> None:
         self._email: str | None = None
@@ -69,32 +68,35 @@ class ConfigFlow(config_entries.ConfigFlow):
         return self.async_show_form(step_id="user", data_schema=self._schema(user_input), errors=errors)
 
     async def _async_validate_input(self, user_input: dict[str, Any]) -> None:
-        """Validate user input by testing API connection using Playwright."""
+        """Validate user input by testing API connection."""
         _LOGGER.debug("Validating Shiva credentials")
         client = ShivaClient(email=user_input[CONF_EMAIL], password=user_input[CONF_PASSWORD])
-        # Attempt to fetch home info – any exception will be propagated
-        await client.async_get_home_info()
+        try:
+            # Attempt to fetch home info – any exception will be propagated
+            await client.async_get_home_info()
+        finally:
+            await client.async_close()
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
         """Get the options flow for this integration."""
-        return ShivaOptionsFlow(config_entry)
+        return ShivaOptionsFlow()
 
 
 class ShivaOptionsFlow(config_entries.OptionsFlow):
-    """Options flow for Shiva integration."""
+    """Options flow for Shiva integration.
 
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
-        self.options = dict(config_entry.options)
+    ``config_entry`` is set automatically by Home Assistant.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         if user_input is not None:
-            self.options.update(user_input)
-            return self.async_create_entry(title="", data=self.options)
+            options = dict(self.config_entry.options)
+            options.update(user_input)
+            return self.async_create_entry(title="", data=options)
 
         return self.async_show_form(
             step_id="init",
@@ -102,7 +104,7 @@ class ShivaOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Optional(
                         CONF_SCAN_INTERVAL,
-                        default=self.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                        default=self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                     ): int,
                 }
             ),

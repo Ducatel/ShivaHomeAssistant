@@ -58,6 +58,8 @@ The integration creates the following sensors:
 
 The estimation sensors only appear when the cost estimation is configured (see below); the cost sensors expose the estimated hours (`heures_estimees`) and, when the tax credit deduction is on, the cost before deduction (`cout_avant_deduction`) as attributes.
 
+Sensor names are localized: the integration ships `strings.json` and `translations/en.json` / `fr.json`, so the configuration UI and the entity names follow the Home Assistant language (English or French).
+
 ## Data Update
 
 - By default, the integration updates data every **1 hour**. This is configured in the integration options, **expressed in hours** (1 to 168).

@@ -1,6 +1,7 @@
 {
   "domain": "shiva",
-  "name": "Shiva Menage",
+  "name": "Shiva",
+  "categories": ["productivity_information"],
   "documentation": "https://github.com/Ducatel/ShivaHomeAssistant",
   "issue_tracker": "https://github.com/Ducatel/ShivaHomeAssistant/issues",
   "dependencies": [],

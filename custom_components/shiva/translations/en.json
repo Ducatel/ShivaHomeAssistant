@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Shiva Menage",
+        "description": "Connect to your Shiva account.",
+        "data": {
+          "email": "Email address",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email or password.",
+      "cannot_connect": "Cannot connect to the Shiva API.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Shiva account is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Shiva options",
+        "data": {
+          "scan_interval_hours": "Refresh frequency (hours)",
+          "prix_horaire": "Hourly price (€/h)",
+          "frais_fixes": "Fixed monthly fees (€)",
+          "planning_hebdo": "Weekly planning (e.g. jeudi=3, samedi=1.5)",
+          "credit_impot": "Apply the 50% tax credit deduction to estimated costs"
+        }
+      }
+    },
+    "error": {
+      "invalid_planning": "Invalid weekly planning. Use slots like jeudi=3, samedi=1.5 separated by commas (decimals with a dot)."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "balance": {
+        "name": "Account balance"
+      },
+      "hours_current_month": {
+        "name": "Hours this month"
+      },
+      "heures_estime_mois_courant": {
+        "name": "Estimated hours this month"
+      },
+      "heures_estime_mois_suivant": {
+        "name": "Estimated hours next month"
+      },
+      "cout_estime_mois_courant": {
+        "name": "Estimated cost this month"
+      },
+      "cout_estime_mois_suivant": {
+        "name": "Estimated cost next month"
+      }
+    }
+  }
+}

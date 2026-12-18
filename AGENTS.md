@@ -37,6 +37,8 @@ ShivaHomeAssistant/
 │       ├── coordinator.py       # Data update coordinator with retry logic
 │       ├── estimation.py        # Weekly planning parsing + hours/cost estimation
 │       └── sensor.py            # Sensor platform implementation
+│       ├── strings.json         # Translation source (English): config/options/entity names
+│       ├── translations/        # en.json, fr.json — UI translations (same pattern as Kelio)
 │       └── manifest.json       # Integration metadata
 ├── tests/
 │   ├── conftest.py             # Docker fixtures for the container test

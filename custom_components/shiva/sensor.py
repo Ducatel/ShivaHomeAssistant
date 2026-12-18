@@ -79,7 +79,13 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
         self._entry = entry
         self._sensor_type = sensor_type
         self._sensor_config = sensor_config
-        
+
+        # Required for translation_key names to resolve (like Kelio):
+        # the entity name comes from strings.json / translations/*.json,
+        # prefixed by the device name.
+        self._attr_has_entity_name = True
+        self._attr_translation_key = sensor_type
+
         # Get the value path from config (e.g., "activiteInfos.soldeClient")
         self._value_path = sensor_config.get("value_path", "")
         
@@ -93,11 +99,6 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
         
         # Set unique ID for this sensor
         self._attr_unique_id = f"{entry.entry_id}_{sensor_type}"
-
-    @property
-    def name(self) -> str:
-        """Return the name of the sensor."""
-        return f"Shiva {self._sensor_config['name']}"
 
     @property
     def state_class(self) -> SensorStateClass | None:

@@ -15,13 +15,20 @@ from homeassistant.core import callback
 
 from .api import ShivaApiError, ShivaAuthenticationError, ShivaClient
 from .const import (
+    CONF_CREDIT_IMPOT,
     CONF_EMAIL,
+    CONF_FRAIS_FIXES,
     CONF_PASSWORD,
+    CONF_PLANNING_HEBDO,
+    CONF_PRIX_HORAIRE,
     CONF_SCAN_INTERVAL,
-    DEFAULT_SCAN_INTERVAL,
+    CONF_SCAN_INTERVAL_HOURS,
+    DEFAULT_SCAN_INTERVAL_HOURS,
     DOMAIN,
-    MIN_SCAN_INTERVAL,
+    MAX_SCAN_INTERVAL_HOURS,
+    MIN_SCAN_INTERVAL_HOURS,
 )
+from .estimation import parse_weekly_planning
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,25 +104,62 @@ class ShivaOptionsFlow(config_entries.OptionsFlow):
     ``config_entry`` is set automatically by Home Assistant.
     """
 
+    def _default_scan_interval_hours(self) -> int:
+        """Current scan interval in hours, migrating legacy seconds if any."""
+        hours = self.config_entry.options.get(CONF_SCAN_INTERVAL_HOURS)
+        if hours is not None:
+            return int(hours)
+        legacy_seconds = self.config_entry.options.get(CONF_SCAN_INTERVAL)
+        if legacy_seconds:
+            return max(int(legacy_seconds) // 3600, MIN_SCAN_INTERVAL_HOURS)
+        return DEFAULT_SCAN_INTERVAL_HOURS
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            options = dict(self.config_entry.options)
-            options.update(user_input)
-            return self.async_create_entry(title="", data=options)
+            try:
+                planning = user_input.get(CONF_PLANNING_HEBDO)
+                if planning:
+                    parse_weekly_planning(str(planning))
+            except ValueError:
+                errors[CONF_PLANNING_HEBDO] = "invalid_planning"
+            else:
+                options = dict(self.config_entry.options)
+                # Drop the legacy seconds key: hours is now the only unit.
+                options.pop(CONF_SCAN_INTERVAL, None)
+                options.update(user_input)
+                return self.async_create_entry(title="", data=options)
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Optional(
-                        CONF_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                    ): vol.All(
-                        vol.Coerce(int),
-                        vol.Range(min=MIN_SCAN_INTERVAL, max=86400),
-                    ),
+                        CONF_SCAN_INTERVAL_HOURS,
+                        default=self._default_scan_interval_hours(),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL_HOURS, max=MAX_SCAN_INTERVAL_HOURS)),
+                    vol.Optional(
+                        CONF_PRIX_HORAIRE,
+                        default=self.config_entry.options.get(CONF_PRIX_HORAIRE),
+                        description={"suggested_value": self.config_entry.options.get(CONF_PRIX_HORAIRE)},
+                    ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+                    vol.Optional(
+                        CONF_FRAIS_FIXES,
+                        default=self.config_entry.options.get(CONF_FRAIS_FIXES, 0),
+                    ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+                    vol.Optional(
+                        CONF_PLANNING_HEBDO,
+                        default=self.config_entry.options.get(CONF_PLANNING_HEBDO, ""),
+                        description={"suggested_value": self.config_entry.options.get(CONF_PLANNING_HEBDO)},
+                    ): str,
+                    vol.Optional(
+                        CONF_CREDIT_IMPOT,
+                        default=self.config_entry.options.get(CONF_CREDIT_IMPOT, False),
+                    ): bool,
                 }
             ),
+            errors=errors,
         )

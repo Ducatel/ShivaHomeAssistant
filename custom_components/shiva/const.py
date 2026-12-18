@@ -42,22 +42,53 @@ SENSOR_TYPES = {
         "icon": "mdi:clock-outline",
         "value_path": "activiteInfos.cumulHeuresFacture",
     },
-    "fiscal_year": {
-        "name": "Année fiscale",
-        "unit": "",
-        "icon": "mdi:file-document",
-        "value_path": "activiteInfos.attestationFiscale.anneeFiscale",
+    # Cost estimation sensors (only created when estimation is configured)
+    "heures_estime_mois_courant": {
+        "name": "Heures estimées du mois",
+        "unit": "h",
+        "icon": "mdi:clock-edit-outline",
+    },
+    "heures_estime_mois_suivant": {
+        "name": "Heures estimées du mois suivant",
+        "unit": "h",
+        "icon": "mdi:calendar-clock-outline",
+    },
+    "cout_estime_mois_courant": {
+        "name": "Coût estimé du mois",
+        "unit": "€",
+        "icon": "mdi:calculator-variant",
+    },
+    "cout_estime_mois_suivant": {
+        "name": "Coût estimé du mois suivant",
+        "unit": "€",
+        "icon": "mdi:calendar-clock",
     },
 }
 
 # Default scan interval (1 hour)
-DEFAULT_SCAN_INTERVAL = 3600
-# Minimum scan interval accepted in the options flow (5 minutes)
-MIN_SCAN_INTERVAL = 300
+DEFAULT_SCAN_INTERVAL_HOURS = 1
+MIN_SCAN_INTERVAL_HOURS = 1
+MAX_SCAN_INTERVAL_HOURS = 168
+# Legacy option key (in seconds) used before 0.3.0
+CONF_SCAN_INTERVAL = "scan_interval"
+
+# Cost estimation options
+CONF_PRIX_HORAIRE = "prix_horaire"      # €/h of cleaning
+CONF_FRAIS_FIXES = "frais_fixes"        # €/month, fixed fees
+CONF_PLANNING_HEBDO = "planning_hebdo"  # weekly slots: "jeudi=3, samedi=1.5"
+CONF_CREDIT_IMPOT = "credit_impot"      # divide estimated costs by 2 (50% tax credit)
 
 # Top-level keys of the home_info API payload that are safe to expose in the
 # sensors' state attributes. Everything else may contain personal data.
 SAFE_HOME_INFO_KEYS = ("activiteInfos",)
+
+# Estimated values added by the coordinator when cost estimation is on.
+# Keys must match the SENSOR_TYPES keys used by the corresponding sensors.
+ESTIMATED_HOURS_CURRENT_MONTH = "heures_estime_mois_courant"
+ESTIMATED_HOURS_NEXT_MONTH = "heures_estime_mois_suivant"
+# Costs before the tax credit deduction, exposed as attributes
+COST_BRUT_CURRENT_MONTH = "cout_brut_mois_courant"
+COST_BRUT_NEXT_MONTH = "cout_brut_mois_suivant"
 
 # Configuration keys
 CONF_TOKEN = "token"
@@ -65,4 +96,4 @@ CONF_TOKEN_EXPIRY = "token_expiry"
 CONF_REFRESH_TOKEN = "refresh_token"
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"
-CONF_SCAN_INTERVAL = "scan_interval"
+CONF_SCAN_INTERVAL_HOURS = "scan_interval_hours"

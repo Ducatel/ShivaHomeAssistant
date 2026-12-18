@@ -35,11 +35,16 @@ ShivaHomeAssistant/
 │       ├── config_flow.py       # Configuration UI flow
 │       ├── const.py             # Constants and configuration keys
 │       ├── coordinator.py       # Data update coordinator with retry logic
+│       ├── estimation.py        # Weekly planning parsing + hours/cost estimation
 │       └── sensor.py            # Sensor platform implementation
 │       └── manifest.json       # Integration metadata
 ├── tests/
-│   ├── __init__.py
+│   ├── conftest.py             # Docker fixtures for the container test
+│   ├── test_api.py             # API client unit tests
+│   ├── test_estimation.py      # Planning/estimation unit tests
+│   ├── test_container_integration.py  # End-to-end test (Docker + HA)
 │   └── requirements.txt        # Test dependencies
+├── pytest.ini                  # Test configuration (pythonpath, asyncio)
 ├── README.md                  # User documentation
 ├── AGENTS.md                  # This file - for AI agents
 └── .venv/                     # Virtual environment (excluded from git)
@@ -106,7 +111,7 @@ uv run pytest tests/test_api.py::test_async_login_success -v
 - Contains all constants used by the integration
 - API endpoints, OAuth configuration, sensor types
 - Configuration keys (CONF_EMAIL, CONF_PASSWORD, etc.)
-- **Important**: `DEFAULT_SCAN_INTERVAL = 3600` (1 hour)
+- **Important**: `DEFAULT_SCAN_INTERVAL_HOURS = 1`; the scan interval option is expressed in **hours** (legacy `scan_interval` in seconds is converted on setup)
 
 ### `custom_components/shiva/api.py`
 - **ShivaClient**: Main API client class
@@ -159,7 +164,12 @@ uv run pytest tests/test_api.py::test_async_login_success -v
 
 ### Integration Configuration
 - **Required**: Email and password
-- **Optional**: scan_interval (default: 3600 seconds / 1 hour)
+- **Optional** (in the options flow):
+  - `scan_interval_hours`: update interval in **hours** (default 1, 1–168; legacy `scan_interval` in seconds is converted)
+  - `prix_horaire`: hourly price in €/h
+  - `frais_fixes`: fixed monthly fees in € (default 0)
+  - `planning_hebdo`: weekly slots, e.g. `jeudi=3, samedi=1.5` (days in French or English, decimals with a dot; the comma is the slot separator)
+  - `credit_impot`: boolean — when enabled, estimated costs are divided by 2 (50% tax credit); raw costs stay in `cout_brut_*` data keys exposed as `cout_avant_deduction` attributes
 
 ### Sensor Types (defined in const.py)
 ```python
@@ -171,19 +181,36 @@ SENSOR_TYPES = {
         "value_path": "activiteInfos.soldeClient",
     },
     "hours_current_month": {
-        "name": "Heures du mois courant", 
+        "name": "Heures du mois courant",
         "unit": "h",
         "icon": "mdi:clock-outline",
         "value_path": "activiteInfos.cumulHeuresFacture",
     },
-    "fiscal_year": {
-        "name": "Année fiscale",
-        "unit": "",
-        "icon": "mdi:file-document",
-        "value_path": "activiteInfos.attestationFiscale.anneeFiscale",
+    # Created only when cost estimation is configured (planning + price)
+    "heures_estime_mois_courant": {
+        "name": "Heures estimées du mois", "unit": "h", "icon": "mdi:clock-edit-outline",
+    },
+    "heures_estime_mois_suivant": {
+        "name": "Heures estimées du mois suivant", "unit": "h", "icon": "mdi:calendar-clock-outline",
+    },
+    "cout_estime_mois_courant": {
+        "name": "Coût estimé du mois", "unit": "€", "icon": "mdi:calculator-variant",
+    },
+    "cout_estime_mois_suivant": {
+        "name": "Coût estimé du mois suivant", "unit": "€", "icon": "mdi:calendar-clock",
     },
 }
 ```
+
+### Cost Estimation (coordinator.py + estimation.py)
+- Enabled when both `planning_hebdo` (parsable) and `prix_horaire` are configured; `coordinator.estimation_enabled` gates the cost sensors creation in `sensor.py`
+- Current month: `(max(cumulHeuresFacture, planned hours since month start) + planned hours from tomorrow to end of month) × prix_horaire + frais_fixes` — Shiva invoices at month end, so the elapsed planned slots cover done-but-uninvoiced sessions, and the max avoids double counting when Shiva did invoice (also covers extra billed sessions)
+- Next month: `(all planned hours of the month) × prix_horaire + frais_fixes`
+- When `credit_impot` is on, the displayed costs are the raw ones divided by 2; raw costs (`cout_brut_mois_*`) are exposed as attributes
+- Estimates are refreshed on every coordinator update (with the 1-hour scan interval, a day change is picked up within an hour)
+
+### Removed sensors
+- `fiscal_year` ("Année fiscale") was removed in 0.3.0 as not useful; the API payload still contains `activiteInfos.attestationFiscale` and `api.py` still extracts `fiscal_year` in its data dict, but no entity is created for it
 
 ## 🧪 Testing
 

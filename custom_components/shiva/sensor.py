@@ -14,7 +14,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import ShivaCoordinator
-from .const import DOMAIN, SAFE_HOME_INFO_KEYS, SENSOR_TYPES
+from .const import (
+    COST_BRUT_CURRENT_MONTH,
+    COST_BRUT_NEXT_MONTH,
+    DOMAIN,
+    ESTIMATED_HOURS_CURRENT_MONTH,
+    ESTIMATED_HOURS_NEXT_MONTH,
+    SAFE_HOME_INFO_KEYS,
+    SENSOR_TYPES,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,10 +38,13 @@ async def async_setup_entry(
     # Get the coordinator from the entry
     coordinator: ShivaCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
 
-    # Create sensors for each sensor type
+    # Create sensors for each sensor type; estimation sensors are only
+    # created when the estimation is configured (planning + hourly price).
     entities: list[ShivaSensor] = []
-    
+
     for sensor_type, sensor_config in SENSOR_TYPES.items():
+        if sensor_type.startswith(("cout_estime_", "heures_estime_")) and not coordinator.estimation_enabled:
+            continue
         entities.append(
             ShivaSensor(
                 coordinator=coordinator,
@@ -170,6 +181,27 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
                     for key in SAFE_HOME_INFO_KEYS
                     if isinstance(home_info.get(key), dict)
                 }
+
+        # Cost estimation sensors: expose the estimated hours and, when the
+        # tax credit deduction is on, the cost before the 50% deduction.
+        if self.coordinator.data:
+            cost_attributes = {
+                "cout_estime_mois_courant": (
+                    ESTIMATED_HOURS_CURRENT_MONTH,
+                    COST_BRUT_CURRENT_MONTH,
+                ),
+                "cout_estime_mois_suivant": (
+                    ESTIMATED_HOURS_NEXT_MONTH,
+                    COST_BRUT_NEXT_MONTH,
+                ),
+            }
+            if self._sensor_type in cost_attributes:
+                hours_key, brut_key = cost_attributes[self._sensor_type]
+                data = self.coordinator.data
+                if data.get(hours_key) is not None:
+                    attributes["heures_estimees"] = data[hours_key]
+                if data.get(brut_key) is not None:
+                    attributes["cout_avant_deduction"] = data[brut_key]
 
         return attributes
 

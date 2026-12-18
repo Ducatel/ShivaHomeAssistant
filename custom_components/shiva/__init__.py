@@ -20,10 +20,11 @@ from .const import (
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    CONF_SCAN_INTERVAL_HOURS,
     CONF_TOKEN,
-    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL_HOURS,
     DOMAIN,
-    MIN_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL_HOURS,
 )
 from .coordinator import ShivaCoordinator
 
@@ -45,12 +46,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.error("Missing email or password in configuration")
         return False
 
-    # Clamp defensively: options saved before validation existed may hold
-    # values that DataUpdateCoordinator cannot handle (0 or negative).
-    scan_interval = max(
-        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-        MIN_SCAN_INTERVAL,
-    )
+    # Scan interval is expressed in hours. Options saved before 0.3.0 stored
+    # seconds in the legacy "scan_interval" key: convert them.
+    scan_interval_hours = entry.options.get(CONF_SCAN_INTERVAL_HOURS)
+    if scan_interval_hours is None:
+        legacy_seconds = entry.options.get(CONF_SCAN_INTERVAL)
+        scan_interval_hours = (
+            max(int(legacy_seconds) // 3600, MIN_SCAN_INTERVAL_HOURS)
+            if legacy_seconds
+            else DEFAULT_SCAN_INTERVAL_HOURS
+        )
+    scan_interval_hours = max(int(scan_interval_hours), MIN_SCAN_INTERVAL_HOURS)
 
     def _on_tokens_updated(access_token: str | None, refresh_token: str | None) -> None:
         """Persist OAuth tokens in the config entry so they survive restarts."""
@@ -71,7 +77,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = ShivaCoordinator(
         hass=hass,
         client=client,
-        update_interval=timedelta(seconds=scan_interval),
+        update_interval=timedelta(hours=scan_interval_hours),
+        options=entry.options,
     )
 
     hass.data[DOMAIN][entry.entry_id] = {
@@ -79,11 +86,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "client": client,
     }
 
+    # Reload the entry when its options change (scan interval, cost
+    # estimation...): without this listener HA never applies the new options
+    # and new sensors are never created.
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
     await coordinator.async_config_entry_first_refresh()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the config entry when its options are updated."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

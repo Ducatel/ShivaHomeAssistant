@@ -7,7 +7,7 @@ A custom Home Assistant integration for monitoring your Shiva Menage account bal
 This integration allows you to track:
 - Your Shiva account balance (solde du compte)
 - Current month's hours (heures du mois courant)
-- Fiscal year information (année fiscale)
+- Estimated cost of the current and next month (optional, based on your weekly planning, hourly price and fixed fees, with an optional 50% tax credit deduction)
 
 ## Installation
 
@@ -47,14 +47,42 @@ The integration creates the following sensors:
 - **sensor.shiva_heures_du_mois_courant**: Hours used in the current month (h)
   - State class: Total
   - Icon: mdi:clock-outline
-- **sensor.shiva_annee_fiscale**: Current fiscal year
-  - Icon: mdi:file-document
+- **sensor.shiva_heures_estimees_du_mois** *(optional)*: Estimated hours for the current month (h)
+  - Icon: mdi:clock-edit-outline
+- **sensor.shiva_heures_estimees_du_mois_suivant** *(optional)*: Estimated hours for the next month (h)
+  - Icon: mdi:calendar-clock-outline
+- **sensor.shiva_cout_estime_du_mois** *(optional)*: Estimated cost of the current month (€)
+  - Icon: mdi:calculator-variant
+- **sensor.shiva_cout_estime_du_mois_suivant** *(optional)*: Estimated cost of the next month (€)
+  - Icon: mdi:calendar-clock
+
+The estimation sensors only appear when the cost estimation is configured (see below); the cost sensors expose the estimated hours (`heures_estimees`) and, when the tax credit deduction is on, the cost before deduction (`cout_avant_deduction`) as attributes.
 
 ## Data Update
 
-- By default, the integration updates data every **1 hour (3600 seconds)**. This can be configured in the integration options.
+- By default, the integration updates data every **1 hour**. This is configured in the integration options, **expressed in hours** (1 to 168).
 - The data is fetched from the Shiva API: `https://staext-api.domiagroup.io/`
 - Authentication uses OAuth2 with PKCE against `https://login.shiva.fr`: the client performs the same authorization-code flow as the web portal, then calls the API with a Bearer access token. A refresh token is obtained and persisted, so the full login only happens when needed
+
+## Cost Estimation
+
+In the integration options you can configure:
+
+| Option | Description |
+| --- | --- |
+| **Prix horaire** (€/h) | Price per hour of cleaning |
+| **Frais fixes** (€/mois) | Fixed monthly fees added to every estimate (0 by default) |
+| **Planning hebdomadaire** | Recurring weekly slots, e.g. `jeudi=3` or `jeudi=3, samedi=1.5` |
+| **Déduction crédit d'impôt** | When enabled, the displayed cost is divided by 2 (50% tax credit for personal services); the raw cost stays available in the `cout_avant_deduction` attribute |
+
+The planning format is a list of slots `jour=heures` separated by commas, semicolons or new lines. Days can be written in French or English (full names or unambiguous prefixes: `jeu`, `sam`...). Decimals use a dot (`samedi=1.5`).
+
+With these options set, two additional sensors are created:
+
+- **Coût estimé du mois**: `(heures consommées + heures planifiées restantes) × prix horaire + frais fixes`, divisé par 2 si le crédit d'impôt est activé. Les heures consommées sont `max(heures facturées par Shiva, créneaux planifiés écoulés)` : Shiva facturant en fin de mois, les séances déjà faites mais pas encore facturées sont couvertes par le planning, et les séances supplémentaires facturées en cours de mois ne sont pas perdues.
+- **Coût estimé du mois suivant**: `(toutes les heures planifiées du mois) × prix horaire + frais fixes`, divisé par 2 si le crédit d'impôt est activé
+
+The remaining planned hours are counted from tomorrow to the end of the month. The estimation is an approximation — public holidays, vacations or extra sessions outside the planning are not deducted automatically (extra sessions billed by Shiva are however taken into account via the invoiced hours).
 
 ## API Information
 

@@ -70,17 +70,17 @@ In the integration options you can configure:
 
 | Option | Description |
 | --- | --- |
-| **Prix horaire** (€/h) | Price per hour of cleaning |
-| **Frais fixes** (€/mois) | Fixed monthly fees added to every estimate (0 by default) |
-| **Planning hebdomadaire** | Recurring weekly slots, e.g. `jeudi=3` or `jeudi=3, samedi=1.5` |
-| **Déduction crédit d'impôt** | When enabled, the displayed cost is divided by 2 (50% tax credit for personal services); the raw cost stays available in the `cout_avant_deduction` attribute |
+| **Hourly price** (`prix_horaire`, €/h) | Price per hour of cleaning |
+| **Fixed fees** (`frais_fixes`, €/month) | Fixed monthly fees added to every estimate (0 by default) |
+| **Weekly planning** (`planning_hebdo`) | Recurring weekly slots, e.g. `jeudi=3` or `jeudi=3, samedi=1.5` |
+| **Tax credit deduction** (`credit_impot`) | When enabled, the displayed cost is divided by 2 (50% tax credit for personal services); the raw cost stays available in the `cout_avant_deduction` attribute |
 
-The planning format is a list of slots `jour=heures` separated by commas, semicolons or new lines. Days can be written in French or English (full names or unambiguous prefixes: `jeu`, `sam`...). Decimals use a dot (`samedi=1.5`).
+The planning format is a list of slots `day=hours` separated by commas, semicolons or new lines. Days can be written in French or English (full names or unambiguous prefixes: `jeudi`, `thursday`, `jeu`, `sam`...). Decimals use a dot (`samedi=1.5`).
 
-With these options set, two additional sensors are created:
+With these options set, four additional sensors are created (estimated hours and estimated cost, for the current and the next month):
 
-- **Coût estimé du mois**: `(heures consommées + heures planifiées restantes) × prix horaire + frais fixes`, divisé par 2 si le crédit d'impôt est activé. Les heures consommées sont `max(heures facturées par Shiva, créneaux planifiés écoulés)` : Shiva facturant en fin de mois, les séances déjà faites mais pas encore facturées sont couvertes par le planning, et les séances supplémentaires facturées en cours de mois ne sont pas perdues.
-- **Coût estimé du mois suivant**: `(toutes les heures planifiées du mois) × prix horaire + frais fixes`, divisé par 2 si le crédit d'impôt est activé
+- **Estimated cost of the current month**: `(consumed hours + remaining planned hours) × hourly price + fixed fees`, divided by 2 if the tax credit is enabled. The consumed hours are `max(invoiced hours, elapsed planned slots)`: since Shiva invoices at the end of the month, sessions already done but not yet invoiced are covered by the planning, and extra sessions billed during the month are not lost.
+- **Estimated cost of the next month**: `(all planned hours of the month) × hourly price + fixed fees`, divided by 2 if the tax credit is enabled
 
 The remaining planned hours are counted from tomorrow to the end of the month. The estimation is an approximation — public holidays, vacations or extra sessions outside the planning are not deducted automatically (extra sessions billed by Shiva are however taken into account via the invoiced hours).
 
@@ -167,25 +167,20 @@ uv pip install aiohttp python-dotenv
 
 ### Testing the API
 
-A test script is provided in `test_api.py`. To use it:
+A test script is provided in `tests/test_api.py`. To use it:
 
 1. Create a `.env` file with your credentials (copy from `.env.example`):
     ```
     LOGIN=your_email@domain.com
     PASSWORD=your_password
     ```
-2. Run the test:
+2. Run the tests:
     ```bash
-    bash scripts/test.sh
-    # or
     source .venv/bin/activate
-    python test_api.py
+    pytest tests/test_api.py -v
     ```
 
-This script will:
-1. Attempt to authenticate using your credentials
-2. Fetch data from the Shiva API
-3. Display the balance, hours, and fiscal year information
+The API unit tests run against a scripted fake HTTP session, so they do not need the `.env` file or any network access. The `.env` credentials are only used by the container integration test.
 
 ### Running Unit Tests
 
@@ -199,20 +194,12 @@ Unit tests are provided in the `tests/` directory. To run them:
     ```bash
     pytest tests/ -v
     ```
-3. Or use the provided script:
-    ```bash
-    # On Windows (PowerShell)
-    .\scripts\run_tests.ps1
-    
-    # On Linux/macOS
-    bash scripts/run_tests.sh
-    ```
 
 The tests cover:
-- API client authentication and data retrieval
-- Coordinator retry logic with exponential backoff
-- Sensor value extraction and availability
-- Sensitive data filtering in state attributes
+- API client: OIDC login flow (PKCE, CSRF token, state validation), token exchange and refresh, error handling
+- Cost estimation: weekly planning parsing and hours/cost computation
+
+A container integration test (`tests/test_container_integration.py`) is also provided: it spins up Home Assistant via docker-compose, logs in through the HA auth API and checks that the Shiva sensors appear. It requires Docker and a `.env` file with Home Assistant credentials (`LOGIN`/`PASSWORD`).
 
 ### Project Structure
 
@@ -225,12 +212,19 @@ ShivaHomeAssistant/
 │       ├── config_flow.py       # Configuration UI flow
 │       ├── const.py             # Constants and configuration keys
 │       ├── coordinator.py       # Data update coordinator
+│       ├── estimation.py        # Weekly planning and cost estimation
+│       ├── manifest.json        # Integration metadata
 │       └── sensor.py            # Sensor platform implementation
-├── custom_components/shiva/
-│   └── manifest.json           # Integration metadata
-├── README.md                   # This file
-├── LICENSE                     # MIT License
-└── .gitignore                  # Git ignore file
+├── tests/
+│   ├── conftest.py              # Docker fixtures for the container test
+│   ├── test_api.py              # API client unit tests
+│   ├── test_estimation.py       # Planning/estimation unit tests
+│   ├── test_container_integration.py  # End-to-end test (Docker + HA)
+│   └── requirements.txt         # Test dependencies
+├── pytest.ini                   # Test configuration
+├── README.md                    # This file
+├── LICENSE                      # MIT License
+└── .gitignore                   # Git ignore file
 ```
 
 ## Credits

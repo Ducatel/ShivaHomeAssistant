@@ -8,8 +8,8 @@ the API calls can be tested without any network access.
 from __future__ import annotations
 
 import re
-from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from typing import Any, Self
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from yarl import URL
@@ -66,10 +66,10 @@ class FakeResponse:
             return self._text
         return re.sub(r"<[^>]+>", " ", LOGIN_PAGE_HTML) if self.status == 200 else ""
 
-    async def __aenter__(self) -> "FakeResponse":
+    async def __aenter__(self) -> Self:
         return self
 
-    async def __aexit__(self, *exc: Any) -> None:
+    async def __aexit__(self, *exc: object) -> None:
         return None
 
 

@@ -13,7 +13,6 @@ Requires a ``.env`` file at the repository root with HA credentials:
 import os
 import time
 
-import pytest
 import requests
 from dotenv import load_dotenv
 

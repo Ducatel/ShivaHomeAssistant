@@ -47,3 +47,7 @@ Thumbs.db
 .env.local
 .env.*.local
 /.playwright-mcp
+
+# coverage
+.coverage*
+htmlcov/

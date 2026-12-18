@@ -13,7 +13,6 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .coordinator import ShivaCoordinator
 from .const import (
     COST_BRUT_CURRENT_MONTH,
     COST_BRUT_NEXT_MONTH,
@@ -23,6 +22,7 @@ from .const import (
     SAFE_HOME_INFO_KEYS,
     SENSOR_TYPES,
 )
+from .coordinator import ShivaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,9 +103,7 @@ class ShivaSensor(CoordinatorEntity[ShivaCoordinator], SensorEntity):
     @property
     def state_class(self) -> SensorStateClass | None:
         """Return the state class of the sensor."""
-        if self._sensor_type == "balance":
-            return SensorStateClass.TOTAL
-        elif self._sensor_type == "hours_current_month":
+        if self._sensor_type == "balance" or self._sensor_type == "hours_current_month":
             return SensorStateClass.TOTAL
         return None
 

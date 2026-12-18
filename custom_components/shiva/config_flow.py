@@ -9,7 +9,6 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
@@ -78,7 +77,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except ShivaApiError:
                 _LOGGER.error("Cannot connect to Shiva API")
                 errors["base"] = "cannot_connect"
-            except Exception as e:  # pragma: no cover – unexpected
+            except Exception as e:  # noqa: BLE001 – last-resort guard for the UI
                 _LOGGER.error("Unexpected error: %s", e)
                 errors["base"] = "unknown"
             else:

@@ -7,6 +7,7 @@ import pytest
 import requests
 from dotenv import load_dotenv
 
+
 def _wait_for_ha(url: str, timeout: int = 120) -> None:
     """Poll /api/ until Home Assistant answers or timeout expires."""
     deadline = time.time() + timeout
@@ -15,7 +16,7 @@ def _wait_for_ha(url: str, timeout: int = 120) -> None:
             r = requests.get(f"{url}/api/", timeout=5)
             if r.status_code in (200, 401):
                 return
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 – HA is not up yet, keep polling
             pass
         time.sleep(2)
     raise TimeoutError(f"Home Assistant not ready after {timeout}s (url={url})")

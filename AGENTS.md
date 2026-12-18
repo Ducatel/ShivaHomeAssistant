@@ -223,14 +223,23 @@ SENSOR_TYPES = {
 - homeassistant
 
 ### Test Coverage
-- **API Tests** (`test_api.py`): 8 tests
-  - OIDC login flow (PKCE, CSRF token, ReturnUrl, state validation)
-  - Token exchange and refresh, fallback to full login
-  - Data fetching and error handling
-- **Container integration test** (`test_container_integration.py`): 1 test
-  - Requires Docker and a `.env` with `LOGIN`/`PASSWORD` (Home Assistant credentials)
-  - Starts Home Assistant via docker-compose, logs in through the HA auth API and checks that the Shiva sensors appear
-- **Sensor/Coordinator unit tests**: none yet
+- **API Tests** (`test_api.py`): 8 tests — OIDC login flow (PKCE, CSRF, ReturnUrl, state), token exchange/refresh, error handling
+- **Estimation Tests** (`test_estimation.py`): 12 tests — planning parsing, hours/cost computation, tax credit
+- **Coordinator Tests** (`test_coordinator.py`): 6 tests — update, retry logic, auth errors not retried, estimation wiring
+- **Config Flow Tests** (`test_config_flow.py`): 8 tests — user flow (success, invalid auth, cannot connect, duplicate), options flow (save, legacy key cleanup, invalid planning)
+- **Setup Tests** (`test_init.py`): 5 tests — setup/unload, missing credentials, token restore/persistence, estimation gating
+- **Sensor Tests** (`test_sensor.py`): 9 tests — value extraction, attributes allowlist, cost/hours sensors, availability
+- **Container integration test** (`test_container_integration.py`): 1 test — requires Docker and a `.env` with `LOGIN`/`PASSWORD` (Home Assistant credentials); excluded from CI
+- Overall coverage: ~95% (`pytest --cov`)
+
+### Testing on Windows
+`pytest-homeassistant-custom-component` imports Unix-only modules (`fcntl`,
+`termios`, `resource`) at plugin load time. The venv needs a
+`.venv/Lib/site-packages/sitecustomize.py` stubbing those modules on
+`sys.platform == "win32"` (created once after `uv venv`; see the file in an
+existing venv). `tests/conftest.py` also neutralises pytest-socket because
+the asyncio socketpair emulation uses AF_INET on Windows; CI runs on Linux
+where none of this is needed.
 
 ### Running Tests in CI
 ```yaml

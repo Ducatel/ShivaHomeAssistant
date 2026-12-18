@@ -79,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client=client,
         update_interval=timedelta(hours=scan_interval_hours),
         options=entry.options,
+        config_entry=entry,
     )
 
     hass.data[DOMAIN][entry.entry_id] = {

@@ -4,8 +4,16 @@ import time
 from pathlib import Path
 
 import pytest
+import pytest_socket
 import requests
 from dotenv import load_dotenv
+
+# pytest-homeassistant-custom-component blocks sockets via
+# pytest_socket.disable_socket(allow_unix_socket=True). On Windows, the
+# asyncio socketpair emulation uses AF_INET sockets and would be blocked.
+# Our tests are hermetic (fake HTTP sessions), so socket blocking is
+# neutralised. (pytest_socket hooks are also disabled in pytest.ini.)
+pytest_socket.disable_socket = lambda *args, **kwargs: None
 
 
 def _wait_for_ha(url: str, timeout: int = 120) -> None:

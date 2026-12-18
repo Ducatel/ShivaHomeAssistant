@@ -1,5 +1,5 @@
-pytest
-pytest-asyncio
+# Test dependencies (versions driven by pytest-homeassistant-custom-component,
+# which pins the matching pytest / pytest-asyncio / homeassistant versions)
+pytest-homeassistant-custom-component
 python-dotenv
 pytest-cov
-homeassistant

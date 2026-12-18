@@ -202,6 +202,12 @@ Unit tests are provided in the `tests/` directory. To run them:
 The tests cover:
 - API client: OIDC login flow (PKCE, CSRF token, state validation), token exchange and refresh, error handling
 - Cost estimation: weekly planning parsing and hours/cost computation
+- Coordinator: retry logic, auth errors not retried, estimation wiring
+- Config flow: user flow, options flow, planning validation
+- Integration setup/unload and token persistence
+- Sensor entities: value extraction, attribute allowlist, availability
+
+Overall coverage is ~95% (reported on [Codecov](https://codecov.io/gh/Ducatel/ShivaHomeAssistant)).
 
 A container integration test (`tests/test_container_integration.py`) is also provided: it spins up Home Assistant via docker-compose, logs in through the HA auth API and checks that the Shiva sensors appear. It requires Docker and a `.env` file with Home Assistant credentials (`LOGIN`/`PASSWORD`).
 

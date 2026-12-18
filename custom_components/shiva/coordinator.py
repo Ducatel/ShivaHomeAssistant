@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -39,6 +40,7 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client: ShivaClient,
         update_interval: timedelta | None = None,
         options: Mapping[str, Any] | None = None,
+        config_entry: ConfigEntry | None = None,
     ) -> None:
         """Initialize the coordinator.
 
@@ -48,12 +50,15 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval: Interval for updating data, defaults to 1 hour
             options: Config entry options, used for the cost estimation
                 (prix_horaire, frais_fixes, planning_hebdo)
+            config_entry: The config entry owning this coordinator
+                (HA no longer relies on the entry ContextVar).
         """
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
             update_interval=update_interval or timedelta(hours=DEFAULT_SCAN_INTERVAL_HOURS),
+            config_entry=config_entry,
         )
         self._client = client
         self._last_update: datetime | None = None

@@ -47,7 +47,30 @@ def test_parse_invalid_slot_raises():
     with pytest.raises(ValueError):
         parse_weekly_planning("jeudi=0")
     with pytest.raises(ValueError):
+        parse_weekly_planning("jeudi=-2")
+    with pytest.raises(ValueError):
+        parse_weekly_planning("jeudi=")
+    with pytest.raises(ValueError):
         parse_weekly_planning("   ")
+    with pytest.raises(ValueError):
+        parse_weekly_planning(",;;,")  # separators only
+
+
+def test_parse_is_case_insensitive_and_tolerates_whitespace():
+    assert parse_weekly_planning("  JEUDI = 3  ") == {3: 3.0}
+    assert parse_weekly_planning("Jeudi=3,\n\tSamedi=1.5") == {3: 3.0, 5: 1.5}
+
+
+def test_parse_ambiguous_prefix_raises():
+    # 'm' matches both 'mardi' and 'monday', 's' matches several days
+    with pytest.raises(ValueError, match="inconnu"):
+        parse_weekly_planning("m=2")
+    with pytest.raises(ValueError, match="inconnu"):
+        parse_weekly_planning("s=1")
+
+
+def test_parse_large_hours_value():
+    assert parse_weekly_planning("dimanche=12.5") == {6: 12.5}
 
 
 def test_hours_between_counts_weekday_occurrences():

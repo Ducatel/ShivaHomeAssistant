@@ -245,3 +245,9 @@ ShivaHomeAssistant/
 ## License
 
 MIT License - see the [LICENSE](LICENSE) file for details.
+
+# Proudly built with Mistral AI Vibe 🧡
+
+This project was proudly developed with the help of Mistral AI Vibe — from analyzing the network exchange to shipping the final integration, the coding agent did the heavy lifting while the human steered the ship.
+
+If you enjoy this project and would like to sponsor its journey, the author would be absolutely delighted! Your support keeps the commits coming and the adventures going. 💛

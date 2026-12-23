@@ -345,6 +345,9 @@ jobs:
 5. Create GitHub release
 6. Submit to HACS (if applicable)
 
+### Release Titles and Descriptions
+When the user asks for help publishing a release, provide **10 possible release titles**, each with its **release description**. Write all titles and descriptions in **English**, using a **cheerful tone** and **emojis**.
+
 ## 🤖 AI Agent Tips
 
 ### When Working on This Repo:

@@ -37,6 +37,11 @@
     }
   },
   "entity": {
+    "button": {
+      "refresh": {
+        "name": "Forcer la mise à jour"
+      }
+    },
     "sensor": {
       "balance": {
         "name": "Solde du compte"

@@ -37,6 +37,11 @@
     }
   },
   "entity": {
+    "button": {
+      "refresh": {
+        "name": "Force update"
+      }
+    },
     "sensor": {
       "balance": {
         "name": "Account balance"

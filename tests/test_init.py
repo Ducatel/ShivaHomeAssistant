@@ -66,9 +66,19 @@ async def test_setup_creates_sensors_and_unloads(hass, enable_custom_integration
     stored = hass.data[DOMAIN][entry.entry_id]
     assert "coordinator" in stored and "client" in stored
 
-    entity_ids = [s.entity_id for s in hass.states.async_all() if "shiva" in s.entity_id]
-    # balance + hours (the fiscal_year sensor was removed)
-    assert len(entity_ids) == 2, entity_ids
+    sensor_ids = [
+        s.entity_id
+        for s in hass.states.async_all()
+        if s.entity_id.startswith("sensor.") and "shiva" in s.entity_id
+    ]
+    button_ids = [
+        s.entity_id
+        for s in hass.states.async_all()
+        if s.entity_id.startswith("button.") and "shiva" in s.entity_id
+    ]
+    # balance + hours (the fiscal_year sensor was removed), plus refresh button
+    assert len(sensor_ids) == 2, sensor_ids
+    assert len(button_ids) == 1, button_ids
 
     with patcher:
         assert await hass.config_entries.async_unload(entry.entry_id)
@@ -92,9 +102,13 @@ async def test_setup_with_estimation_creates_all_sensors(hass, enable_custom_int
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    entity_ids = [s.entity_id for s in hass.states.async_all() if "shiva" in s.entity_id]
+    sensor_ids = [
+        s.entity_id
+        for s in hass.states.async_all()
+        if s.entity_id.startswith("sensor.") and "shiva" in s.entity_id
+    ]
     # 2 base sensors + 2 estimated hours + 2 estimated costs
-    assert len(entity_ids) == 6, entity_ids
+    assert len(sensor_ids) == 6, sensor_ids
 
 
 async def test_setup_restores_persisted_tokens(hass, enable_custom_integrations):

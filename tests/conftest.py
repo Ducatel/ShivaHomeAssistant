@@ -16,6 +16,14 @@ from dotenv import load_dotenv
 pytest_socket.disable_socket = lambda *args, **kwargs: None
 
 
+# The HA plugin's autouse Bluetooth fixture is incompatible with
+# habluetooth 10+. Shiva tests do not use Bluetooth.
+@pytest.fixture(scope="session", autouse=True)
+def mock_bluetooth_adapters():
+    """Disable the unrelated Bluetooth fixture from the HA test plugin."""
+    yield
+
+
 def _wait_for_ha(url: str, timeout: int = 120) -> None:
     """Poll /api/ until Home Assistant answers or timeout expires."""
     deadline = time.time() + timeout

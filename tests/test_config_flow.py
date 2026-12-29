@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import probatio
 import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
@@ -25,6 +24,19 @@ def _patch_client(result=None, exc=None):
     else:
         client.async_get_home_info.return_value = result or SAMPLE_HOME_INFO
     return patch("custom_components.shiva.config_flow.ShivaClient", return_value=client)
+
+
+def _serialize_schema(schema):
+    """Serialize with the API provided by the installed HA version."""
+    try:
+        import probatio
+    except ImportError:
+        import voluptuous_serialize
+
+        return voluptuous_serialize.convert(
+            schema, custom_serializer=cv.custom_serializer
+        )
+    return probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)
 
 
 async def test_user_form_shown(hass, enable_custom_integrations):
@@ -135,7 +147,7 @@ async def test_options_form_shown(hass, enable_custom_integrations):
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "init"
     # The HTTP layer serializes the schema before returning it to the UI.
-    probatio.to_field_list(result["data_schema"], custom_serializer=cv.custom_serializer)
+    _serialize_schema(result["data_schema"])
 
 
 async def test_options_save_valid_planning_drops_legacy_seconds(

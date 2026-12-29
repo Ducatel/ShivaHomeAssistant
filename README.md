@@ -4,6 +4,15 @@
 
 A custom Home Assistant integration for monitoring your Shiva Menage account balance and hours.
 
+## Changelog
+
+### 0.5.0
+
+- Isolated Shiva HTTP sessions and login cookies per config entry.
+- Added reauthentication and corrected authentication/network error handling.
+- Avoided entity reloads on token refreshes and fixed options reloading.
+- Fixed optional estimation settings and options form schema serialization.
+
 ## Features
 
 This integration allows you to track:

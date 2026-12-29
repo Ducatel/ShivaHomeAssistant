@@ -1,7 +1,7 @@
 """The Shiva Menage integration.
 
-The integration creates a :class:`ShivaClient` backed by the shared Home
-Assistant aiohttp session (pure HTTP, no external browser needed).
+Each config entry uses its own Home Assistant aiohttp session so the
+cookie-based login flow cannot leak cookies between Shiva accounts.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from datetime import timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import ShivaClient
 from .const import (
@@ -65,11 +65,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_data[CONF_REFRESH_TOKEN] = refresh_token
         hass.config_entries.async_update_entry(entry, data=new_data)
 
-    # Initialise the HTTP based client with the shared HA aiohttp session
+    # Use a dedicated session: its cookie jar belongs only to this config entry.
+    # Home Assistant detaches it automatically when the entry is unloaded.
     client = ShivaClient(
         email=email,
         password=password,
-        session=async_get_clientsession(hass),
+        session=async_create_clientsession(hass),
         on_tokens_updated=_on_tokens_updated,
     )
     client.restore_tokens(entry.data.get(CONF_TOKEN), entry.data.get(CONF_REFRESH_TOKEN))
@@ -87,21 +88,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "client": client,
     }
 
-    # Reload the entry when its options change (scan interval, cost
-    # estimation...): without this listener HA never applies the new options
-    # and new sensors are never created.
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-
+    # OptionsFlowWithReload reloads the entry only when options change. Token
+    # persistence updates entry.data and must not reload entities mid-refresh.
     await coordinator.async_config_entry_first_refresh()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
-
-
-async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the config entry when its options are updated."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -8,6 +8,13 @@
           "email": "Email address",
           "password": "Password"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Shiva Menage",
+        "description": "Enter a new password for {email}.",
+        "data": {
+          "password": "New password"
+        }
       }
     },
     "error": {

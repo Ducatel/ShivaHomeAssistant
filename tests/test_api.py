@@ -12,6 +12,7 @@ from typing import Any, Self
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from aiohttp import ClientError
 from yarl import URL
 
 from custom_components.shiva.api import (
@@ -88,6 +89,8 @@ class FakeSession:
         if not self._responses:
             raise AssertionError(f"Unexpected call {method} {url}")
         item = self._responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
         if callable(item):
             return item(method, url, kwargs)
         return item
@@ -270,3 +273,30 @@ async def test_state_mismatch_raises_authentication_error():
     client = ShivaClient("user@example.com", "secret", session=session)
     with pytest.raises(ShivaAuthenticationError, match="state mismatch"):
         await client.async_get_home_info()
+
+
+@pytest.mark.asyncio
+async def test_login_network_error_raises_api_error_not_authentication_error():
+    session = FakeSession()
+    session.queue(ClientError("offline"))
+    client = ShivaClient("user@example.com", "secret", session=session)
+
+    with pytest.raises(ShivaApiError) as exc_info:
+        await client.async_get_home_info()
+
+    assert not isinstance(exc_info.value, ShivaAuthenticationError)
+
+
+@pytest.mark.asyncio
+async def test_refresh_network_error_raises_api_error_not_authentication_error():
+    session = FakeSession()
+    client = ShivaClient("user@example.com", "secret", session=session)
+    client._access_token = "EXPIRED"
+    client._refresh_token = "REFRESH_1"
+    session.queue(FakeResponse(401, "https://staext-api.domiagroup.io/clients/accueil/recuperer-infos"))
+    session.queue(ClientError("offline"))
+
+    with pytest.raises(ShivaApiError) as exc_info:
+        await client.async_get_home_info()
+
+    assert not isinstance(exc_info.value, ShivaAuthenticationError)

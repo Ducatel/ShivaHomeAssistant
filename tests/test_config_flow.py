@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import probatio
 import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import config_validation as cv
 
 from custom_components.shiva.const import CONF_SCAN_INTERVAL, DOMAIN
 
@@ -132,6 +134,8 @@ async def test_options_form_shown(hass, enable_custom_integrations):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "init"
+    # The HTTP layer serializes the schema before returning it to the UI.
+    probatio.to_field_list(result["data_schema"], custom_serializer=cv.custom_serializer)
 
 
 async def test_options_save_valid_planning_drops_legacy_seconds(
@@ -191,3 +195,142 @@ async def test_options_invalid_planning_shows_error(hass, enable_custom_integrat
 
     assert result["type"] == FlowResultType.FORM
     assert result["errors"] == {"planning_hebdo": "invalid_planning"}
+
+
+async def test_user_flow_uses_dedicated_session(hass, enable_custom_integrations):
+    with (
+        patch("custom_components.shiva.config_flow.async_create_clientsession") as create_session,
+        _patch_client() as client_cls,
+    ):
+        create_session.return_value = MagicMock()
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"email": "user@example.com", "password": "secret"},
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    create_session.assert_called_once_with(hass)
+    assert client_cls.call_args.kwargs["session"] is create_session.return_value
+    create_session.return_value.detach.assert_called_once_with()
+
+
+async def test_options_without_price_can_be_saved(hass, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="user@example.com",
+        data={"email": "user@example.com", "password": "x"},
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"scan_interval_hours": 2}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"]["scan_interval_hours"] == 2
+    assert "prix_horaire" not in result["data"]
+
+
+async def test_options_clearing_estimation_removes_saved_values(
+    hass, enable_custom_integrations
+):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="user@example.com",
+        data={"email": "user@example.com", "password": "x"},
+        options={
+            "prix_horaire": 20.0,
+            "planning_hebdo": "jeudi=3",
+            "frais_fixes": 0,
+            "credit_impot": False,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"scan_interval_hours": 1, "frais_fixes": 0, "credit_impot": False},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert "prix_horaire" not in result["data"]
+    assert "planning_hebdo" not in result["data"]
+
+
+async def test_reauth_flow_updates_password(hass, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="user@example.com",
+        data={"email": "user@example.com", "password": "old-secret"},
+    )
+    entry.add_to_hass(hass)
+
+    with _patch_client() as client_cls:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={
+                "source": config_entries.SOURCE_REAUTH,
+                "entry_id": entry.entry_id,
+                "unique_id": entry.unique_id,
+            },
+            data=entry.data,
+        )
+        assert result["type"] == FlowResultType.FORM
+        assert result["step_id"] == "reauth_confirm"
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new-secret"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data["password"] == "new-secret"
+    assert client_cls.call_args.kwargs["email"] == "user@example.com"
+    assert client_cls.call_args.kwargs["password"] == "new-secret"
+
+
+async def test_reauth_invalid_auth_keeps_form(hass, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.shiva.api import ShivaAuthenticationError
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="user@example.com",
+        data={"email": "user@example.com", "password": "old-secret"},
+    )
+    entry.add_to_hass(hass)
+
+    with _patch_client(exc=ShivaAuthenticationError("wrong")):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={
+                "source": config_entries.SOURCE_REAUTH,
+                "entry_id": entry.entry_id,
+                "unique_id": entry.unique_id,
+            },
+            data=entry.data,
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "wrong"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert entry.data["password"] == "old-secret"

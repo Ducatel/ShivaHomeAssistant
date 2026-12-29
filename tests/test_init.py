@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -35,6 +35,7 @@ def _make_entry(options: dict | None = None) -> MockConfigEntry:
 def _patch_client() -> tuple:
     """Patch ShivaClient so setup works without network."""
     client = AsyncMock()
+    client.restore_tokens = MagicMock()
     client.async_get_data.return_value = dict(DATA)
     client.async_login = AsyncMock()
     client.async_close = AsyncMock()
@@ -143,9 +144,18 @@ async def test_tokens_are_persisted_on_update(hass, enable_custom_integrations):
     with patcher as mock_client_cls:
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        assert (
+            mock_client_cls.call_args.kwargs["session"]
+            is not async_get_clientsession(hass)
+        )
         # Invoke the persistence callback wired into the real client.
         callback = mock_client_cls.call_args.kwargs["on_tokens_updated"]
-        callback("NEW_ACCESS", "NEW_REFRESH")
+        with patch.object(hass.config_entries, "async_reload", new=AsyncMock()) as reload:
+            callback("NEW_ACCESS", "NEW_REFRESH")
+        reload.assert_not_called()
 
     assert entry.data[CONF_TOKEN] == "NEW_ACCESS"
     assert entry.data[CONF_REFRESH_TOKEN] == "NEW_REFRESH"
+    assert not entry.update_listeners

@@ -10,6 +10,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -104,6 +105,9 @@ class ShivaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                          data.get("balance", "N/A"), data.get("hours_current_month", "N/A"))
             return data
 
+        except ShivaAuthenticationError as e:
+            _LOGGER.error("Authentication failed while fetching Shiva data: %s", e)
+            raise ConfigEntryAuthFailed from e
         except ShivaApiError as e:
             _LOGGER.error("Error fetching Shiva data: %s", e)
             raise UpdateFailed(f"Failed to update Shiva data: {e}") from e

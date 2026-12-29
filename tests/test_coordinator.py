@@ -104,6 +104,8 @@ async def test_api_error_all_retries_exhausted_raises_update_failed(hass):
 
 
 async def test_authentication_error_is_not_retried(hass):
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
     from custom_components.shiva.api import ShivaAuthenticationError
 
     client = AsyncMock()
@@ -113,6 +115,7 @@ async def test_authentication_error_is_not_retried(hass):
     await coordinator.async_refresh()
 
     assert not coordinator.last_update_success
+    assert isinstance(coordinator.last_exception, ConfigEntryAuthFailed)
     # Auth errors must not be retried: a single attempt only.
     assert client.async_get_data.call_count == 1
 

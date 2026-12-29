@@ -210,7 +210,7 @@ class ShivaClient:
 
         except ClientError as e:
             _LOGGER.error("Network error during login: %s", e)
-            raise ShivaAuthenticationError(f"Failed to authenticate due to network error: {e}") from e
+            raise ShivaApiError(f"Failed to authenticate due to network error: {e}") from e
 
     async def _async_exchange_code_for_tokens(self, code: str) -> None:
         """Exchange the authorization code for access and refresh tokens."""
@@ -266,7 +266,7 @@ class ShivaClient:
                 tokens = await response.json()
         except ClientError as e:
             _LOGGER.warning("Network error during token refresh: %s", e)
-            return False
+            raise ShivaApiError(f"Token refresh failed due to network error: {e}") from e
 
         access_token = tokens.get("access_token")
         if not access_token:

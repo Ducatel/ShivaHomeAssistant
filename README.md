@@ -1,17 +1,12 @@
 # Shiva Home Assistant Integration
-
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Validate](https://github.com/Ducatel/ShivaHomeAssistant/actions/workflows/validate.yml/badge.svg)](https://github.com/Ducatel/ShivaHomeAssistant/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/Ducatel/ShivaHomeAssistant)](https://github.com/Ducatel/ShivaHomeAssistant/releases)
+[![License](https://img.shields.io/github/license/Ducatel/ShivaHomeAssistant)](LICENSE)
 [![codecov](https://codecov.io/gh/Ducatel/ShivaHomeAssistant/graph/badge.svg?token=DHVTHWAPM1)](https://codecov.io/gh/Ducatel/ShivaHomeAssistant)
+![Installations](https://img.shields.io/badge/dynamic/json?color=41BDF5&logo=home-assistant&label=installations&cacheSeconds=15600&url=https://analytics.home-assistant.io/custom_integrations.json&query=%24.shiva.total)
 
 A custom Home Assistant integration for monitoring your Shiva Menage account balance and hours.
-
-## Changelog
-
-### 0.5.0
-
-- Isolated Shiva HTTP sessions and login cookies per config entry.
-- Added reauthentication and corrected authentication/network error handling.
-- Avoided entity reloads on token refreshes and fixed options reloading.
-- Fixed optional estimation settings and options form schema serialization.
 
 ## Features
 
@@ -22,15 +17,13 @@ This integration allows you to track:
 
 ## Installation
 
+[![Add to Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Ducatel&repository=ShivaHomeAssistant&category=integration)
+
 ### HACS (Recommended)
 
-1. Add this repository as a custom repository in HACS:
-   - Go to HACS > Settings > Add custom repository
-   - Repository: `https://github.com/Ducatel/ShivaHomeAssistant`
-   - Category: Integration
-2. Search for "Shiva Menage" in HACS
-3. Install the integration
-4. Restart Home Assistant
+1. Search for "Shiva Menage" in HACS
+2. Install the integration
+3. Restart Home Assistant
 
 ### Manual Installation
 
@@ -248,7 +241,7 @@ ShivaHomeAssistant/
 
 ## Credits
 
-- Inspired by [UrbanSolarEnergyHomeAssistant](https://github.com/Ducatel/UrbanSolarEnergyHomeAssistant)
+- Inspired by [ShivaHomeAssistant](https://github.com/Ducatel/ShivaHomeAssistant)
 - API reverse engineered from the Shiva web portal (https://portail.shiva.fr)
 
 ## License
